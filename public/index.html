@@ -27,5 +27,38 @@ $("logoutBtn").onclick=()=>{adminKey="";$("admin").classList.add("hidden");$("lo
 async function loadGames(){ $("games").textContent="Đang tải...";try{let r=await fetch("/catalog.json",{cache:"no-store"});if(!r.ok)throw Error();let arr=await r.json();$("games").innerHTML=arr.length?"":"<span class='muted'>Chưa có game nào.</span>";arr.forEach(g=>{let el=document.createElement("div");el.className="game";let info=document.createElement("div"),b=document.createElement("b"),sub=document.createElement("small");b.textContent=g.title;sub.textContent=`${g.category} · v${g.version} · ${g.id}`;info.append(b,sub);let del=document.createElement("button");del.className="danger";del.textContent="Gỡ";del.onclick=()=>removeGame(g.id,g.title);el.append(info,del);$("games").append(el)})}catch{$("games").textContent="Không đọc được catalog.json."}}
 async function removeGame(id,title){if(!confirm(`Gỡ "${title}" khỏi danh sách công khai?`))return;let r=await fetch("/api/admin/games/"+encodeURIComponent(id),{method:"DELETE",headers:{"x-admin-key":adminKey}});let d=await r.json().catch(()=>({}));if(!r.ok)return alert(d.error||"Gỡ thất bại.");alert(d.message);loadGames()}
 $("refreshBtn").onclick=loadGames;
-$("gameForm").onsubmit=async e=>{e.preventDefault();let form=e.currentTarget,fd=new FormData(form);$("submitBtn").disabled=true;status("formStatus","Đang tải APK và cập nhật thư viện...");try{let r=await fetch("/api/admin/games",{method:"POST",headers:{"x-admin-key":adminKey},body:fd});let d=await r.json();if(!r.ok)throw Error(d.error||"Đăng game thất bại.");status("formStatus","Đã đăng: "+d.game.title);form.reset();loadGames()}catch(err){status("formStatus",err.message,true)}finally{$("submitBtn").disabled=false}};
+async function readResponse(r){
+  const raw = await r.text();
+  if(!raw.trim()){
+    throw Error("Server trả phản hồi rỗng (HTTP "+r.status+"). Có thể request bị ngắt hoặc Render gặp lỗi.");
+  }
+  let data;
+  try { data = JSON.parse(raw); }
+  catch { throw Error("Server không trả JSON hợp lệ (HTTP "+r.status+"): "+raw.slice(0,300)); }
+  if(!r.ok) throw Error(data.error || "HTTP "+r.status);
+  return data;
+}
+
+$("gameForm").onsubmit=async e=>{
+  e.preventDefault();
+  let form=e.currentTarget,fd=new FormData(form);
+  $("submitBtn").disabled=true;
+  status("formStatus","Đang tải APK và cập nhật thư viện...");
+  try{
+    let r=await fetch("/api/admin/games",{
+      method:"POST",
+      headers:{"x-admin-key":adminKey},
+      body:fd
+    });
+    let d=await readResponse(r);
+    if(!d.game) throw Error("Server không trả thông tin game.");
+    status("formStatus","Đăng thành công: "+d.game.title);
+    form.reset();
+    await loadGames();
+  }catch(err){
+    status("formStatus","Đăng game thất bại: "+err.message,true);
+  }finally{
+    $("submitBtn").disabled=false;
+  }
+};
 </script></body></html>
