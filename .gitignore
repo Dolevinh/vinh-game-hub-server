@@ -1,0 +1,7 @@
+node_modules/
+.env
+.env.*
+!.env.example
+check_admin.js
+*.backup_*
+*.bak

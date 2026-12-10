@@ -1,64 +1,18 @@
-<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VĨNH GAME HUB · Quản trị</title>
-<style>
-:root{color-scheme:dark;--bg:#101116;--panel:#1c1f29;--line:#303441;--red:#e64b58;--muted:#aeb2c0}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f6f6f8;font:15px system-ui,sans-serif}main{max-width:900px;margin:32px auto;padding:0 16px}
-header{display:flex;align-items:center;gap:14px;margin-bottom:24px}.logo{width:52px;height:52px;border-radius:16px;background:#3b2029;display:grid;place-items:center;font-size:26px}
-h1{font-size:22px;margin:0}.muted,small{color:var(--muted)}.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;margin:16px 0}
-label{display:block;font-weight:650;margin:14px 0 6px}input,textarea{width:100%;background:#11131a;border:1px solid var(--line);border-radius:10px;padding:12px;color:white;font:inherit}textarea{min-height:90px}
-button{border:0;border-radius:10px;background:var(--red);color:white;padding:12px 18px;font-weight:750;cursor:pointer}button:disabled{opacity:.5}.secondary{background:#333846}.danger{background:#79323b}
-.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.status{margin-top:12px;color:#b9e6c6;white-space:pre-wrap}.error{color:#ff9b9b}.game{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:14px 0}.game b{display:block}.hidden{display:none}
-</style></head><body><main>
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VĨNH GAME HUB · Quản trị</title><style>
+:root{color-scheme:dark;--bg:#101116;--panel:#1c1f29;--line:#303441;--red:#e64b58;--muted:#aeb2c0}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f6f6f8;font:15px system-ui,sans-serif}main{max-width:900px;margin:32px auto;padding:0 16px}header{display:flex;align-items:center;gap:14px;margin-bottom:24px}.logo{width:52px;height:52px;border-radius:16px;background:#3b2029;display:grid;place-items:center;font-size:26px}h1{font-size:22px;margin:0}.muted,small{color:var(--muted)}.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;margin:16px 0}label{display:block;font-weight:650;margin:14px 0 6px}input,textarea{width:100%;background:#11131a;border:1px solid var(--line);border-radius:10px;padding:12px;color:white;font:inherit}textarea{min-height:90px}button{border:0;border-radius:10px;background:var(--red);color:white;padding:12px 18px;font-weight:750;cursor:pointer}button:disabled{opacity:.5}.secondary{background:#333846}.danger{background:#79323b}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.status{margin-top:12px;color:#b9e6c6;white-space:pre-wrap}.error{color:#ff9b9b}.game{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:14px 0}.hidden{display:none}progress{width:100%;height:18px;margin-top:12px;accent-color:#e64b58}</style></head><body><main>
 <header><div class="logo">🎮</div><div><h1>VĨNH GAME HUB</h1><small>TRANG QUẢN TRỊ · CHỈ DÀNH CHO VĨNH</small></div></header>
 <section class="panel" id="login"><h2>Đăng nhập quản trị</h2><p class="muted">Nhập khóa ADMIN_KEY đã cấu hình trên máy chủ.</p><label>Khóa quản trị</label><input id="key" type="password" autocomplete="current-password" placeholder="ADMIN_KEY"><div class="row" style="margin-top:14px"><button id="loginBtn">Đăng nhập</button></div><div id="loginStatus" class="status"></div></section>
-<section id="admin" class="hidden"><div class="panel"><h2>Đăng game mới / cập nhật game</h2><form id="gameForm">
-<label>Tên game *</label><input name="title" required placeholder="Hí Oán – Sau Tấm Màn Đỏ">
-<label>Mã game (để trống sẽ tự tạo)</label><input name="id" placeholder="hi-oan">
-<label>Mô tả</label><textarea name="description" placeholder="Giới thiệu ngắn về game..."></textarea>
-<div class="row"><div style="flex:1;min-width:150px"><label>Phiên bản *</label><input name="version" required placeholder="1.0.0"></div><div style="flex:1;min-width:150px"><label>Thể loại</label><input name="category" placeholder="Kinh dị · Giải đố"></div></div>
-<label>File APK *</label><input name="apk" type="file" accept=".apk,application/vnd.android.package-archive" required>
-<label>Ảnh bìa (PNG/JPG/WEBP)</label><input name="cover" type="file" accept="image/png,image/jpeg,image/webp">
-<div class="row" style="margin-top:18px"><button type="submit" id="submitBtn">ĐĂNG TẢI GAME</button><button type="button" class="secondary" id="refreshBtn">Làm mới danh sách</button><button type="button" class="secondary" id="logoutBtn">Đăng xuất</button></div><div id="formStatus" class="status"></div>
-</form></div><div class="panel"><h2>Game đang hiển thị</h2><div id="games"><span class="muted">Đang tải...</span></div></div></section>
-</main><script>
-let adminKey="";const $=id=>document.getElementById(id);
-function status(id,msg,bad=false){$(id).textContent=msg;$(id).className="status"+(bad?" error":"")}
-$("loginBtn").onclick=async()=>{adminKey=$("key").value.trim();if(!adminKey)return status("loginStatus","Hãy nhập khóa quản trị.",true);try{let r=await fetch("/api/admin/check",{method:"POST",headers:{"x-admin-key":adminKey}});if(!r.ok)throw Error("Khóa quản trị không đúng.");$("login").classList.add("hidden");$("admin").classList.remove("hidden");loadGames()}catch(e){status("loginStatus",e.message,true)}};
+<section id="admin" class="hidden"><div class="panel"><h2>Đăng game mới / cập nhật game</h2><form id="gameForm"><label>Tên game *</label><input name="title" required placeholder="A Tỷ Cổ"><label>Mã game (để trống sẽ tự tạo)</label><input name="id" placeholder="a-ty-co"><label>Mô tả</label><textarea name="description" placeholder="Giới thiệu ngắn về game..."></textarea><div class="row"><div style="flex:1;min-width:150px"><label>Phiên bản *</label><input name="version" required placeholder="1.0.0"></div><div style="flex:1;min-width:150px"><label>Thể loại</label><input name="category" placeholder="Kinh dị · Giải đố"></div></div><label>File APK * (tối đa 1 GB)</label><input name="apk" type="file" accept=".apk,application/vnd.android.package-archive" required><label>Ảnh bìa (PNG/JPG/WEBP, tối đa 10 MB)</label><input name="cover" type="file" accept="image/png,image/jpeg,image/webp"><div class="row" style="margin-top:18px"><button type="submit" id="submitBtn">ĐĂNG TẢI GAME</button><button type="button" class="secondary" id="refreshBtn">Làm mới danh sách</button><button type="button" class="secondary" id="logoutBtn">Đăng xuất</button></div><progress id="uploadProgress" value="0" max="100" class="hidden"></progress><div id="progressText" class="muted"></div><div id="formStatus" class="status"></div></form></div><div class="panel"><h2>Game đang hiển thị</h2><div id="games"><span class="muted">Đang tải...</span></div></div></section></main>
+<script>
+let adminKey="";const $=id=>document.getElementById(id);function status(id,msg,bad=false){$(id).textContent=msg;$(id).className="status"+(bad?" error":"");}
+async function readJson(r){const t=await r.text();if(!t.trim())throw Error("Server trả phản hồi rỗng (HTTP "+r.status+").");let d;try{d=JSON.parse(t)}catch{throw Error("Phản hồi không phải JSON (HTTP "+r.status+"): "+t.slice(0,200))}if(!r.ok)throw Error(d.error||"HTTP "+r.status);return d;}
+async function api(url,opt={}){opt.headers={...(opt.headers||{}),"x-admin-key":adminKey};return readJson(await fetch(url,opt));}
+$("loginBtn").onclick=async()=>{adminKey=$("key").value.trim();if(!adminKey)return status("loginStatus","Hãy nhập khóa quản trị.",true);try{await api("/api/admin/check",{method:"POST"});$("login").classList.add("hidden");$("admin").classList.remove("hidden");loadGames()}catch(e){status("loginStatus",e.message,true)}};
 $("logoutBtn").onclick=()=>{adminKey="";$("admin").classList.add("hidden");$("login").classList.remove("hidden");$("key").value=""};
-async function loadGames(){ $("games").textContent="Đang tải...";try{let r=await fetch("/catalog.json",{cache:"no-store"});if(!r.ok)throw Error();let arr=await r.json();$("games").innerHTML=arr.length?"":"<span class='muted'>Chưa có game nào.</span>";arr.forEach(g=>{let el=document.createElement("div");el.className="game";let info=document.createElement("div"),b=document.createElement("b"),sub=document.createElement("small");b.textContent=g.title;sub.textContent=`${g.category} · v${g.version} · ${g.id}`;info.append(b,sub);let del=document.createElement("button");del.className="danger";del.textContent="Gỡ";del.onclick=()=>removeGame(g.id,g.title);el.append(info,del);$("games").append(el)})}catch{$("games").textContent="Không đọc được catalog.json."}}
-async function removeGame(id,title){if(!confirm(`Gỡ "${title}" khỏi danh sách công khai?`))return;let r=await fetch("/api/admin/games/"+encodeURIComponent(id),{method:"DELETE",headers:{"x-admin-key":adminKey}});let d=await r.json().catch(()=>({}));if(!r.ok)return alert(d.error||"Gỡ thất bại.");alert(d.message);loadGames()}
-$("refreshBtn").onclick=loadGames;
-async function readResponse(r){
-  const raw = await r.text();
-  if(!raw.trim()){
-    throw Error("Server trả phản hồi rỗng (HTTP "+r.status+"). Có thể request bị ngắt hoặc Render gặp lỗi.");
-  }
-  let data;
-  try { data = JSON.parse(raw); }
-  catch { throw Error("Server không trả JSON hợp lệ (HTTP "+r.status+"): "+raw.slice(0,300)); }
-  if(!r.ok) throw Error(data.error || "HTTP "+r.status);
-  return data;
-}
-
-$("gameForm").onsubmit=async e=>{
-  e.preventDefault();
-  let form=e.currentTarget,fd=new FormData(form);
-  $("submitBtn").disabled=true;
-  status("formStatus","Đang tải APK và cập nhật thư viện...");
-  try{
-    let r=await fetch("/api/admin/games",{
-      method:"POST",
-      headers:{"x-admin-key":adminKey},
-      body:fd
-    });
-    let d=await readResponse(r);
-    if(!d.game) throw Error("Server không trả thông tin game.");
-    status("formStatus","Đăng thành công: "+d.game.title);
-    form.reset();
-    await loadGames();
-  }catch(err){
-    status("formStatus","Đăng game thất bại: "+err.message,true);
-  }finally{
-    $("submitBtn").disabled=false;
-  }
-};
+async function loadGames(){$("games").textContent="Đang tải...";try{const a=await readJson(await fetch("/catalog.json",{cache:"no-store"}));if(!Array.isArray(a))throw Error("Catalog không đúng định dạng");$("games").innerHTML=a.length?"":"<span class='muted'>Chưa có game nào.</span>";a.forEach(g=>{const el=document.createElement("div");el.className="game";const info=document.createElement("div"),b=document.createElement("b"),sub=document.createElement("small");b.textContent=g.title;sub.textContent=`${g.category} · v${g.version} · ${g.id}`;info.append(b,sub);const del=document.createElement("button");del.className="danger";del.textContent="Gỡ";del.onclick=()=>removeGame(g.id,g.title);el.append(info,del);$("games").append(el)})}catch(e){$("games").textContent="Không đọc được catalog: "+e.message}}
+async function removeGame(id,title){if(!confirm(`Gỡ "${title}" khỏi danh sách công khai?`))return;try{const d=await api("/api/admin/games/"+encodeURIComponent(id),{method:"DELETE"});alert(d.message);loadGames()}catch(e){alert(e.message)}}$("refreshBtn").onclick=loadGames;
+function putFile(url,file,type,progress){return new Promise((resolve,reject)=>{const x=new XMLHttpRequest();x.open("PUT",url);x.setRequestHeader("Content-Type",type);x.upload.onprogress=e=>{if(e.lengthComputable)progress(e.loaded/e.total)};x.onload=()=>x.status>=200&&x.status<300?resolve():reject(Error("R2 upload lỗi HTTP "+x.status));x.onerror=()=>reject(Error("Lỗi mạng khi upload R2"));x.onabort=()=>reject(Error("Upload đã bị hủy"));x.send(file)})}
+async function signed(kind,file){return api("/api/admin/upload-url",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind,filename:file.name,contentType:file.type||"application/octet-stream",size:file.size})})}
+function setProgress(n,label){$("uploadProgress").classList.remove("hidden");$("uploadProgress").value=n;$("progressText").textContent=label+" · "+Math.round(n)+"%";}
+$("gameForm").onsubmit=async e=>{e.preventDefault();const f=e.currentTarget,fd=new FormData(f),apk=fd.get("apk"),cover=fd.get("cover");if(!apk||!apk.size)return status("formStatus","Vui lòng chọn APK.",true);if(!apk.name.toLowerCase().endsWith(".apk"))return status("formStatus","File phải có đuôi .apk.",true);if(apk.size>1024*1024*1024)return status("formStatus","APK vượt quá 1 GB.",true);if(cover&&cover.size>10*1024*1024)return status("formStatus","Ảnh bìa vượt quá 10 MB.",true);$("submitBtn").disabled=true;status("formStatus","");setProgress(0,"Chuẩn bị upload");try{const a=await signed("apk",apk);await putFile(a.uploadUrl,apk,a.contentType,p=>setProgress(p*90,"Đang tải APK"));let coverKey="";if(cover&&cover.size){const c=await signed("cover",cover);await putFile(c.uploadUrl,cover,c.contentType,p=>setProgress(90+p*8,"Đang tải ảnh bìa"));coverKey=c.key;}setProgress(99,"Đang xác nhận");const d=await api("/api/admin/complete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({title:fd.get("title"),id:fd.get("id"),description:fd.get("description"),version:fd.get("version"),category:fd.get("category"),apkKey:a.key,apkSizeBytes:apk.size,coverKey})});setProgress(100,"Hoàn tất");status("formStatus","Đăng thành công: "+d.game.title);f.reset();await loadGames()}catch(err){status("formStatus","Đăng game thất bại: "+err.message,true)}finally{$("submitBtn").disabled=false}};
 </script></body></html>
