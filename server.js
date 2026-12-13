@@ -49,8 +49,11 @@ app.post("/api/admin/upload-url",adminOnly,async(req,res)=>{
 
 app.post("/api/admin/complete",adminOnly,async(req,res)=>{
  try{
-  const {title,id:rawId,description="",version,category="Khác",apkKey,apkSizeBytes,coverKey=""}=req.body||{};
+  const {title,id:rawId,description="",version,versionCode=null,packageName,developer="",changelog="",category="Khác",apkKey,apkSizeBytes,coverKey=""}=req.body||{};
   if(!String(title||"").trim()||!String(version||"").trim())return res.status(400).json({error:"Tên game và phiên bản là bắt buộc."});
+  const pkg=String(packageName||"").trim();
+  if(!/^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$/.test(pkg))return res.status(400).json({error:"Mã package không hợp lệ. Ví dụ: com.example.game"});
+  if(versionCode!==null&&versionCode!==""&&(!Number.isSafeInteger(Number(versionCode))||Number(versionCode)<0))return res.status(400).json({error:"versionCode phải là số nguyên không âm."});
   const id=cleanId(rawId||title)||crypto.randomUUID();
   if(typeof apkKey!=="string"||!/^apks\/pending\/[a-f0-9-]+-/.test(apkKey))return res.status(400).json({error:"Khóa APK không hợp lệ."});
   const ah=await s3.send(new HeadObjectCommand({Bucket:R2_BUCKET,Key:apkKey}));
@@ -62,10 +65,23 @@ app.post("/api/admin/complete",adminOnly,async(req,res)=>{
    if(!ch.ContentLength||ch.ContentLength>MAX_COVER)return res.status(400).json({error:"Ảnh bìa không hợp lệ."});
    coverUrl=publicUrl(coverKey);
   }
-  const list=await readCatalog(),game={id,title:String(title).trim(),description:String(description).trim(),version:String(version).trim(),category:String(category||"Khác").trim(),apkUrl:publicUrl(apkKey),coverUrl,updatedAt:new Date().toISOString().slice(0,10),apkSizeBytes:ah.ContentLength};
-  const i=list.findIndex(x=>x.id===id);if(i>=0)list[i]=game;else list.unshift(game);
+  const list=await readCatalog(),i=list.findIndex(x=>x.id===id),previous=i>=0?list[i]:null;
+  const today=new Date().toISOString().slice(0,10);
+  const history=Array.isArray(previous?.versionHistory)?previous.versionHistory.slice():[];
+  if(previous && (previous.version!==String(version).trim() || previous.apkUrl!==publicUrl(apkKey))){
+   history.unshift({version:previous.version||"",versionCode:previous.versionCode??null,apkUrl:previous.apkUrl||"",apkSizeBytes:previous.apkSizeBytes||null,updatedAt:previous.updatedAt||today});
+  }
+  const game={
+   ...(previous||{}),id,title:String(title).trim(),description:String(description).trim(),
+   version:String(version).trim(),versionCode:versionCode===""||versionCode===null?null:Number(versionCode),
+   packageName:pkg,developer:String(developer||"").trim(),changelog:String(changelog||"").trim(),
+   category:String(category||"Khác").trim(),apkUrl:publicUrl(apkKey),
+   coverUrl:coverUrl||(previous?.coverUrl||""),updatedAt:today,apkSizeBytes:ah.ContentLength,
+   size:`${(ah.ContentLength/1048576).toFixed(1)} MB`,versionHistory:history.slice(0,20)
+  };
+  if(i>=0)list[i]=game;else list.unshift(game);
   await writeCatalog(list);
-  res.status(201).json({ok:true,game,message:"Đã đăng game lên thư viện."});
+  res.status(previous?200:201).json({ok:true,game,message:previous?"Đã cập nhật phiên bản game.":"Đã đăng game lên thư viện."});
  }catch(e){console.error("COMPLETE ERROR:",e);res.status(500).json({error:"Đã tải file nhưng không thể cập nhật catalog. Kiểm tra log Render."});}
 });
 
